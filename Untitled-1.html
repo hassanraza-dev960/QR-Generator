@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>QR Studio — Code Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    /* ── Reset & Base ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #13161e;
+      --panel:     #1a1e28;
+      --border:    rgba(255,255,255,0.07);
+      --border-hi: rgba(255,255,255,0.14);
+      --accent:    #7c6af7;
+      --accent-2:  #4fd1c5;
+      --accent-glow: rgba(124,106,247,0.28);
+      --text-1:    #f0f0f5;
+      --text-2:    #8888a8;
+      --text-3:    #555570;
+      --radius:    16px;
+      --radius-sm: 10px;
+      --transition: 0.22s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    body {
+      font-family: 'Sora', sans-serif;
+      background: var(--bg);
+      color: var(--text-1);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    /* ── Background pattern ───────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 45% at 20% 10%, rgba(124,106,247,0.12) 0%, transparent 65%),
+        radial-gradient(ellipse 50% 40% at 85% 80%, rgba(79,209,197,0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ───────────────────────────────────── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    /* ── Header ───────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(124,106,247,0.12);
+      border: 1px solid rgba(124,106,247,0.3);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: #a99ef9;
+      margin-bottom: 1rem;
+    }
+
+    .logo-badge::before {
+      content: '';
+      display: block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #7c6af7;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #f0f0f5 30%, #a99ef9 70%, #4fd1c5 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.15;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: var(--text-2);
+      font-size: 0.95rem;
+      font-weight: 300;
+    }
+
+    /* ── Card ─────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+    }
+
+    .card-inner {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 540px;
+    }
+
+    /* ── Left Panel ───────────────────────────────── */
+    .form-panel {
+      padding: 2rem 2rem 2rem;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 0.5rem;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-2);
+      letter-spacing: 0.01em;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    textarea {
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem 1rem;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.875rem;
+      color: var(--text-1);
+      outline: none;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      resize: none;
+    }
+
+    input[type="text"]:focus,
+    input[type="url"]:focus,
+    textarea:focus {
+      border-color: rgba(124,106,247,0.5);
+      box-shadow: 0 0 0 3px rgba(124,106,247,0.12);
+    }
+
+    input::placeholder, textarea::placeholder { color: var(--text-3); }
+
+    /* Error state */
+    input.error, textarea.error {
+      border-color: rgba(239,68,68,0.6);
+      box-shadow: 0 0 0 3px rgba(239,68,68,0.1);
+    }
+
+    .error-msg {
+      font-size: 0.75rem;
+      color: #f87171;
+      display: none;
+      margin-top: 2px;
+    }
+
+    .error-msg.visible { display: block; }
+
+    /* ── Color Row ────────────────────────────────── */
+    .color-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    .color-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .color-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem 0.75rem;
+      transition: border-color var(--transition);
+      cursor: pointer;
+    }
+
+    .color-input-wrap:hover { border-color: var(--border-hi); }
+
+    input[type="color"] {
+      width: 24px; height: 24px;
+      border: none;
+      background: none;
+      padding: 0;
+      cursor: pointer;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .color-hex {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    /* ── QR Size Slider ───────────────────────────── */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      background: var(--panel);
+      border-radius: 2px;
+      outline: none;
+      border: 1px solid var(--border);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 4px var(--accent-glow);
+    }
+
+    .size-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--text-2);
+      min-width: 40px;
+      text-align: right;
+    }
+
+    /* ── Logo Upload ──────────────────────────────── */
+    .upload-zone {
+      border: 1.5px dashed var(--border-hi);
+      border-radius: var(--radius-sm);
+      padding: 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color var(--transition), background var(--transition);
+      position: relative;
+    }
+
+    .upload-zone:hover {
+      border-color: rgba(124,106,247,0.5);
+      background: rgba(124,106,247,0.04);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon {
+      width: 32px; height: 32px;
+      margin: 0 auto 0.5rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .upload-zone p {
+      font-size: 0.78rem;
+      color: var(--text-2);
+    }
+
+    .upload-zone .up-hint {
+      font-size: 0.7rem;
+      color: var(--text-3);
+      margin-top: 2px;
+    }
+
+    .logo-preview-row {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+    }
+
+    .logo-preview-row.visible { display: flex; }
+
+    .logo-thumb {
+      width: 32px; height: 32px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--border-hi);
+    }
+
+    .logo-name {
+      flex: 1;
+      font-size: 0.78rem;
+      color: var(--text-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .remove-logo {
+      background: none;
+      border: none;
+      color: var(--text-3);
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color var(--transition), background var(--transition);
+    }
+
+    .remove-logo:hover { color: #f87171; background: rgba(248,113,113,0.1); }
+
+    /* ── Generate Button ──────────────────────────── */
+    .btn-generate {
+      margin-top: auto;
+      width: 100%;
+      padding: 0.85rem 1.5rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #7c6af7 0%, #5f4bd6 100%);
+      color: white;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    .btn-generate::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 60%);
+      opacity: 0;
+      transition: opacity var(--transition);
+    }
+
+    .btn-generate:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(124,106,247,0.4);
+    }
+
+    .btn-generate:hover::before { opacity: 1; }
+    .btn-generate:active { transform: translateY(0); }
+
+    /* ── Right Panel ──────────────────────────────── */
+    .preview-panel {
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+    }
+
+    .qr-stage {
+      position: relative;
+      width: 220px; height: 220px;
+      border-radius: var(--radius);
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: box-shadow var(--transition);
+    }
+
+    .qr-stage.has-qr {
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.1),
+        0 24px 60px rgba(0,0,0,0.5),
+        0 0 40px var(--accent-glow);
+    }
+
+    .qr-stage #qrcode {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-stage #qrcode canvas,
+    .qr-stage #qrcode img {
+      display: block;
+    }
+
+    .qr-logo-overlay {
+      position: absolute;
+      border-radius: 8px;
+      border: 3px solid white;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+      object-fit: cover;
+      display: none;
+    }
+
+    /* Empty placeholder */
+    .qr-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-3);
+    }
+
+    .qr-placeholder svg {
+      opacity: 0.35;
+    }
+
+    .qr-placeholder p {
+      font-size: 0.78rem;
+      text-align: center;
+      max-width: 140px;
+      line-height: 1.5;
+    }
+
+    /* ── QR Info ──────────────────────────────────── */
+    .qr-info {
+      text-align: center;
+      display: none;
+    }
+
+    .qr-info.visible { display: block; }
+
+    .qr-info .qr-size-info {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-3);
+      margin-bottom: 1rem;
+    }
+
+    /* ── Download Buttons ─────────────────────────── */
+    .download-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-dl {
+      flex: 1;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-family: 'Sora', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-dl-png {
+      background: rgba(124,106,247,0.15);
+      border: 1px solid rgba(124,106,247,0.3);
+      color: #a99ef9;
+    }
+
+    .btn-dl-png:hover {
+      background: rgba(124,106,247,0.25);
+      border-color: rgba(124,106,247,0.5);
+      transform: translateY(-1px);
+    }
+
+    .btn-dl-svg {
+      background: rgba(79,209,197,0.1);
+      border: 1px solid rgba(79,209,197,0.25);
+      color: #4fd1c5;
+    }
+
+    .btn-dl-svg:hover {
+      background: rgba(79,209,197,0.18);
+      border-color: rgba(79,209,197,0.45);
+      transform: translateY(-1px);
+    }
+
+    /* ── Footer stats ─────────────────────────────── */
+    .card-footer {
+      border-top: 1px solid var(--border);
+      padding: 0.85rem 2rem;
+      display: flex;
+      gap: 2rem;
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+
+    .stat p {
+      font-size: 0.72rem;
+      color: var(--text-3);
+    }
+
+    .stat span {
+      font-size: 0.72rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--text-2);
+    }
+
+    /* ── Toast ────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(120%);
+      background: var(--panel);
+      border: 1px solid var(--border-hi);
+      border-radius: 999px;
+      padding: 0.6rem 1.25rem;
+      font-size: 0.82rem;
+      color: var(--text-1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .toast-icon { font-size: 14px; }
+
+    /* ── Responsive ───────────────────────────────── */
+    @media (max-width: 700px) {
+      .card-inner {
+        grid-template-columns: 1fr;
+      }
+
+      .form-panel {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 1.5rem;
+      }
+
+      .preview-panel { padding: 1.5rem; }
+
+      .card-footer {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        padding: 0.85rem 1.5rem;
+      }
+
+      .color-row { grid-template-columns: 1fr; }
+
+      .qr-stage { width: 200px; height: 200px; }
+    }
+
+    @media (max-width: 400px) {
+      body { padding: 1.5rem 1rem 3rem; }
+      h1 { font-size: 1.6rem; }
+      .download-group { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-badge">✦ QR STUDIO</div>
+    <h1>Generate QR Codes</h1>
+    <p>Create, customize &amp; download production-ready QR codes</p>
+  </header>
+
+  <!-- Main Card -->
+  <div class="card">
+    <div class="card-inner">
+
+      <!-- Left: Form -->
+      <div class="form-panel">
+        <p class="section-label">01 — Configuration</p>
+
+        <!-- URL Input -->
+        <div class="field-group">
+          <label for="qr-input">URL or text content</label>
+          <textarea id="qr-input" rows="3" placeholder="https://example.com or any text…"></textarea>
+          <span class="error-msg" id="input-error">Please enter a URL or text to generate a QR code.</span>
+        </div>
+
+        <!-- Colors -->
+        <div class="field-group">
+          <label>Colors</label>
+          <div class="color-row">
+            <div class="color-field">
+              <label style="font-size:0.72rem; color:var(--text-3);">Foreground</label>
+              <div class="color-input-wrap" onclick="document.getElementById('fg-color').click()">
+                <input type="color" id="fg-color" value="#1a1a2e"/>
+                <span class="color-hex" id="fg-hex">#1a1a2e</span>
+              </div>
+            </div>
+            <div class="color-field">
+              <label style="font-size:0.72rem; color:var(--text-3);">Background</label>
+              <div class="color-input-wrap" onclick="document.getElementById('bg-color').click()">
+                <input type="color" id="bg-color" value="#ffffff"/>
+                <span class="color-hex" id="bg-hex">#ffffff</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Size -->
+        <div class="field-group">
+          <label>QR size</label>
+          <div class="slider-row">
+            <input type="range" id="qr-size" min="128" max="512" step="32" value="256"/>
+            <span class="size-label" id="size-val">256px</span>
+          </div>
+        </div>
+
+        <!-- Error correction level -->
+        <div class="field-group">
+          <label>Error correction</label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="ec-btn active" data-level="L">L — Low</button>
+            <button class="ec-btn" data-level="M">M — Medium</button>
+            <button class="ec-btn" data-level="H">H — High</button>
+          </div>
+        </div>
+
+        <!-- Logo Upload -->
+        <div class="field-group">
+          <label>Logo overlay <span style="color:var(--text-3);font-weight:400;">(optional)</span></label>
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" id="logo-upload" accept="image/*"/>
+            <div class="upload-icon">📎</div>
+            <p>Drop an image or click to upload</p>
+            <p class="up-hint">PNG, JPG, SVG — max 2MB</p>
+          </div>
+          <div class="logo-preview-row" id="logo-preview-row">
+            <img class="logo-thumb" id="logo-thumb" src="" alt="Logo"/>
+            <span class="logo-name" id="logo-name">logo.png</span>
+            <button class="remove-logo" id="remove-logo" title="Remove logo">✕</button>
+          </div>
+        </div>
+
+        <button class="btn-generate" id="btn-generate">
+          Generate QR Code →
+        </button>
+      </div>
+
+      <!-- Right: Preview -->
+      <div class="preview-panel">
+        <p class="section-label">02 — Preview</p>
+
+        <div class="qr-stage" id="qr-stage">
+          <!-- QR renders here -->
+          <div id="qrcode"></div>
+          <img class="qr-logo-overlay" id="logo-overlay" src="" alt="Logo"/>
+
+          <div class="qr-placeholder" id="qr-placeholder">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+              <rect x="4" y="4" width="22" height="22" rx="3" stroke="currentColor" stroke-width="2"/>
+              <rect x="9" y="9" width="12" height="12" rx="1" fill="currentColor" opacity="0.4"/>
+              <rect x="38" y="4" width="22" height="22" rx="3" stroke="currentColor" stroke-width="2"/>
+              <rect x="43" y="9" width="12" height="12" rx="1" fill="currentColor" opacity="0.4"/>
+              <rect x="4" y="38" width="22" height="22" rx="3" stroke="currentColor" stroke-width="2"/>
+              <rect x="9" y="43" width="12" height="12" rx="1" fill="currentColor" opacity="0.4"/>
+              <line x1="38" y1="38" x2="60" y2="38" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="38" y1="46" x2="54" y2="46" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="38" y1="54" x2="60" y2="54" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="46" y1="38" x2="46" y2="60" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <line x1="60" y1="46" x2="60" y2="60" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <p>Configure and generate your QR code</p>
+          </div>
+        </div>
+
+        <!-- QR info + download -->
+        <div class="qr-info" id="qr-info">
+          <p class="qr-size-info" id="qr-size-info">256 × 256 px · High correction</p>
+          <div class="download-group">
+            <button class="btn-dl btn-dl-png" id="btn-dl-png">
+              ⬇ PNG
+            </button>
+            <button class="btn-dl btn-dl-svg" id="btn-dl-svg">
+              ⬇ SVG
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /.card-inner -->
+
+    <!-- Footer -->
+    <div class="card-footer">
+      <div class="stat">
+        <div class="stat-dot" style="background:#7c6af7;"></div>
+        <p>Library: <span>QRCode.js</span></p>
+      </div>
+      <div class="stat">
+        <div class="stat-dot" style="background:#4fd1c5;"></div>
+        <p>Format: <span>PNG + SVG export</span></p>
+      </div>
+      <div class="stat">
+        <div class="stat-dot" style="background:#f6c90e;"></div>
+        <p>Logo: <span>canvas composite</span></p>
+      </div>
+    </div>
+  </div><!-- /.card -->
+
+</div><!-- /.wrapper -->
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span class="toast-icon">✓</span>
+  <span id="toast-msg">QR downloaded!</span>
+</div>
+
+<style>
+  .ec-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 500;
+    cursor: pointer;
+    background: var(--panel);
+    border: 1px solid var(--border-hi);
+    color: var(--text-2);
+    transition: all 0.2s;
+  }
+  .ec-btn:hover { border-color: rgba(124,106,247,0.4); color: var(--text-1); }
+  .ec-btn.active {
+    background: rgba(124,106,247,0.18);
+    border-color: rgba(124,106,247,0.5);
+    color: #a99ef9;
+  }
+</style>
+
+<script>
+  /* ─────────────────────────────────────────────────
+   * State
+   * ───────────────────────────────────────────────── */
+  let logoDataURL = null;
+  let currentQR   = null;
+  let ecLevel     = 'L';
+
+  /* ─────────────────────────────────────────────────
+   * DOM refs
+   * ───────────────────────────────────────────────── */
+  const inputEl        = document.getElementById('qr-input');
+  const fgColor        = document.getElementById('fg-color');
+  const bgColor        = document.getElementById('bg-color');
+  const fgHex          = document.getElementById('fg-hex');
+  const bgHex          = document.getElementById('bg-hex');
+  const sizeSlider     = document.getElementById('qr-size');
+  const sizeVal        = document.getElementById('size-val');
+  const logoUpload     = document.getElementById('logo-upload');
+  const uploadZone     = document.getElementById('upload-zone');
+  const logoPreviewRow = document.getElementById('logo-preview-row');
+  const logoThumb      = document.getElementById('logo-thumb');
+  const logoName       = document.getElementById('logo-name');
+  const removeLogo     = document.getElementById('remove-logo');
+  const btnGenerate    = document.getElementById('btn-generate');
+  const qrcodeDiv      = document.getElementById('qrcode');
+  const logoOverlay    = document.getElementById('logo-overlay');
+  const qrPlaceholder  = document.getElementById('qr-placeholder');
+  const qrStage        = document.getElementById('qr-stage');
+  const qrInfo         = document.getElementById('qr-info');
+  const qrSizeInfo     = document.getElementById('qr-size-info');
+  const btnDlPng       = document.getElementById('btn-dl-png');
+  const btnDlSvg       = document.getElementById('btn-dl-svg');
+  const inputError     = document.getElementById('input-error');
+  const toast          = document.getElementById('toast');
+  const toastMsg       = document.getElementById('toast-msg');
+  const ecBtns         = document.querySelectorAll('.ec-btn');
+
+  /* ─────────────────────────────────────────────────
+   * Color pickers sync
+   * ───────────────────────────────────────────────── */
+  fgColor.addEventListener('input', () => { fgHex.textContent = fgColor.value; });
+  bgColor.addEventListener('input', () => { bgHex.textContent = bgColor.value; });
+
+  /* ─────────────────────────────────────────────────
+   * Size slider
+   * ───────────────────────────────────────────────── */
+  sizeSlider.addEventListener('input', () => {
+    sizeVal.textContent = sizeSlider.value + 'px';
+  });
+
+  /* ─────────────────────────────────────────────────
+   * EC Level buttons
+   * ───────────────────────────────────────────────── */
+  ecBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      ecBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ecLevel = btn.dataset.level;
+    });
+  });
+
+  /* ─────────────────────────────────────────────────
+   * Logo upload
+   * ───────────────────────────────────────────────── */
+  logoUpload.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('⚠ File too large (max 2MB)', '#f87171');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      logoDataURL = ev.target.result;
+      logoThumb.src = logoDataURL;
+      logoName.textContent = file.name;
+      uploadZone.style.display = 'none';
+      logoPreviewRow.classList.add('visible');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  removeLogo.addEventListener('click', () => {
+    logoDataURL = null;
+    logoUpload.value = '';
+    logoThumb.src = '';
+    uploadZone.style.display = '';
+    logoPreviewRow.classList.remove('visible');
+    logoOverlay.style.display = 'none';
+  });
+
+  /* ─────────────────────────────────────────────────
+   * Drag & drop support
+   * ───────────────────────────────────────────────── */
+  uploadZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadZone.style.borderColor = 'rgba(124,106,247,0.6)';
+  });
+  uploadZone.addEventListener('dragleave', () => {
+    uploadZone.style.borderColor = '';
+  });
+  uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.style.borderColor = '';
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      logoUpload.files = dt.files;
+      logoUpload.dispatchEvent(new Event('change'));
+    }
+  });
+
+  /* ─────────────────────────────────────────────────
+   * Generate QR
+   * ───────────────────────────────────────────────── */
+  btnGenerate.addEventListener('click', generateQR);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.ctrlKey) generateQR();
+  });
+
+  function generateQR() {
+    const text = inputEl.value.trim();
+
+    /* Validate */
+    if (!text) {
+      inputEl.classList.add('error');
+      inputError.classList.add('visible');
+      inputEl.focus();
+      return;
+    }
+    inputEl.classList.remove('error');
+    inputError.classList.remove('visible');
+
+    const size = parseInt(sizeSlider.value);
+    const fg   = fgColor.value;
+    const bg   = bgColor.value;
+
+    /* EC map */
+    const ecMap = { L: QRCode.CorrectLevel.L, M: QRCode.CorrectLevel.M, H: QRCode.CorrectLevel.H };
+
+    /* Clear previous */
+    qrcodeDiv.innerHTML = '';
+    logoOverlay.style.display = 'none';
+
+    /* Generate */
+    currentQR = new QRCode(qrcodeDiv, {
+      text:          text,
+      width:         size,
+      height:        size,
+      colorDark:     fg,
+      colorLight:    bg,
+      correctLevel:  ecMap[ecLevel]
+    });
+
+    /* Update stage size */
+    qrStage.style.width  = Math.min(size, 280) + 'px';
+    qrStage.style.height = Math.min(size, 280) + 'px';
+
+    /* Scale canvas/img inside stage */
+    const scaleRatio = Math.min(size, 280) / size;
+    setTimeout(() => {
+      const canvasEl = qrcodeDiv.querySelector('canvas');
+      const imgEl    = qrcodeDiv.querySelector('img');
+      if (canvasEl) {
+        canvasEl.style.width  = Math.min(size, 280) + 'px';
+        canvasEl.style.height = Math.min(size, 280) + 'px';
+      }
+      if (imgEl) {
+        imgEl.style.width  = Math.min(size, 280) + 'px';
+        imgEl.style.height = Math.min(size, 280) + 'px';
+      }
+
+      /* Logo overlay */
+      if (logoDataURL) {
+        const logoSize = Math.round(Math.min(size, 280) * 0.22);
+        logoOverlay.src    = logoDataURL;
+        logoOverlay.style.display  = 'block';
+        logoOverlay.style.width    = logoSize + 'px';
+        logoOverlay.style.height   = logoSize + 'px';
+        logoOverlay.style.left     = '50%';
+        logoOverlay.style.top      = '50%';
+        logoOverlay.style.transform = 'translate(-50%, -50%)';
+        logoOverlay.style.position = 'absolute';
+        logoOverlay.style.borderRadius = '8px';
+        logoOverlay.style.border  = '3px solid ' + bg;
+        logoOverlay.style.boxShadow = '0 2px 12px rgba(0,0,0,0.15)';
+      }
+
+      /* Show info */
+      qrPlaceholder.style.display = 'none';
+      qrStage.classList.add('has-qr');
+      qrStage.style.background = bg;
+      qrInfo.classList.add('visible');
+      const ecLabel = { L: 'Low', M: 'Medium', H: 'High' }[ecLevel];
+      qrSizeInfo.textContent = `${size} × ${size} px · ${ecLabel} correction`;
+
+      showToast('✦ QR generated!', '#a99ef9');
+    }, 100);
+  }
+
+  /* ─────────────────────────────────────────────────
+   * Download PNG (with logo composited)
+   * ───────────────────────────────────────────────── */
+  btnDlPng.addEventListener('click', () => {
+    const size   = parseInt(sizeSlider.value);
+    const bg     = bgColor.value;
+    const canvas = document.createElement('canvas');
+    canvas.width  = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    /* Draw QR canvas */
+    const qrCanvas = qrcodeDiv.querySelector('canvas');
+    if (qrCanvas) {
+      ctx.drawImage(qrCanvas, 0, 0, size, size);
+    } else {
+      /* Fallback: draw QR img */
+      const qrImg = qrcodeDiv.querySelector('img');
+      if (qrImg) {
+        ctx.drawImage(qrImg, 0, 0, size, size);
+      }
+    }
+
+    /* Composite logo */
+    if (logoDataURL) {
+      const logoImg  = new Image();
+      logoImg.onload = () => {
+        const lSize  = Math.round(size * 0.22);
+        const lX     = (size - lSize) / 2;
+        const lY     = (size - lSize) / 2;
+        const pad    = 4;
+
+        /* White background behind logo */
+        ctx.fillStyle = bg;
+        roundRect(ctx, lX - pad, lY - pad, lSize + pad*2, lSize + pad*2, 10);
+        ctx.fill();
+
+        /* Logo */
+        ctx.save();
+        roundRect(ctx, lX, lY, lSize, lSize, 8);
+        ctx.clip();
+        ctx.drawImage(logoImg, lX, lY, lSize, lSize);
+        ctx.restore();
+
+        triggerDownload(canvas, 'qr-code.png');
+      };
+      logoImg.src = logoDataURL;
+    } else {
+      triggerDownload(canvas, 'qr-code.png');
+    }
+  });
+
+  /* Helper: rounded rect path */
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function triggerDownload(canvas, filename) {
+    const link  = document.createElement('a');
+    link.download = filename;
+    link.href     = canvas.toDataURL('image/png');
+    link.click();
+    showToast('⬇ PNG downloaded!', '#a99ef9');
+  }
+
+  /* ─────────────────────────────────────────────────
+   * Download SVG
+   * ───────────────────────────────────────────────── */
+  btnDlSvg.addEventListener('click', () => {
+    const size = parseInt(sizeSlider.value);
+    const fg   = fgColor.value;
+    const bg   = bgColor.value;
+    const text = inputEl.value.trim();
+
+    /* Build minimal SVG using QR data from canvas */
+    const qrCanvas = qrcodeDiv.querySelector('canvas');
+    if (!qrCanvas) return;
+
+    /* Get pixel data and build SVG rects */
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width  = size;
+    tempCanvas.height = size;
+    const tempCtx    = tempCanvas.getContext('2d');
+    tempCtx.drawImage(qrCanvas, 0, 0, size, size);
+    const imageData  = tempCtx.getImageData(0, 0, size, size);
+    const data       = imageData.data;
+
+    /* Detect module size by scanning first dark pixel in first row after a light zone */
+    let moduleSize = 1;
+    for (let x = 0; x < size; x++) {
+      const idx = (0 * size + x) * 4;
+      const r   = data[idx], g = data[idx+1], b = data[idx+2];
+      const brightness = (r + g + b) / 3;
+      if (brightness < 128) { moduleSize = x; break; }
+    }
+    if (!moduleSize) moduleSize = Math.round(size / 25);
+
+    /* Build rects */
+    let rects = '';
+    const step = moduleSize || 8;
+    for (let y = 0; y < size; y += step) {
+      for (let x = 0; x < size; x += step) {
+        const idx = (y * size + x) * 4;
+        const r   = data[idx], g = data[idx+1], b = data[idx+2];
+        const brightness = (r + g + b) / 3;
+        if (brightness < 128) {
+          rects += `<rect x="${x}" y="${y}" width="${step}" height="${step}" fill="${fg}"/>`;
+        }
+      }
+    }
+
+    let logoEl = '';
+    if (logoDataURL) {
+      const lSize = Math.round(size * 0.22);
+      const lX    = (size - lSize) / 2;
+      const lY    = (size - lSize) / 2;
+      logoEl = `<rect x="${lX-4}" y="${lY-4}" width="${lSize+8}" height="${lSize+8}" rx="10" fill="${bg}"/>
+<image href="${logoDataURL}" x="${lX}" y="${lY}" width="${lSize}" height="${lSize}" clip-path="inset(0 round 8px)"/>`;
+    }
+
+    const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+  <title>QR Code: ${text.slice(0, 60)}</title>
+  <rect width="${size}" height="${size}" fill="${bg}"/>
+  ${rects}
+  ${logoEl}
+</svg>`;
+
+    const blob = new Blob([svgContent], { type: 'image/svg+xml' });
+    const url  = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = 'qr-code.svg';
+    link.href     = url;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast('⬇ SVG downloaded!', '#4fd1c5');
+  });
+
+  /* ─────────────────────────────────────────────────
+   * Toast helper
+   * ───────────────────────────────────────────────── */
+  let toastTimer;
+  function showToast(msg, color = 'var(--text-1)') {
+    clearTimeout(toastTimer);
+    toastMsg.textContent   = msg;
+    toastMsg.style.color   = color;
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+  }
+
+  /* ─────────────────────────────────────────────────
+   * Clear error on type
+   * ───────────────────────────────────────────────── */
+  inputEl.addEventListener('input', () => {
+    inputEl.classList.remove('error');
+    inputError.classList.remove('visible');
+  });
+</script>
+</body>
+</html>
